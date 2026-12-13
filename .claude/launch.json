@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5173", "--strictPort"],
+      "port": 5173
+    },
+    {
+      "name": "dev-api-404",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5174", "--strictPort"],
+      "port": 5174,
+      "env": {
+        "VITE_API_URL": "https://rickandmortyapi.com/wrong-api",
+        "DEV_CACHE_DIR": "node_modules/.vite-api-404"
+      }
+    },
+    {
+      "name": "dev-api-bad-host",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--port", "5175", "--strictPort"],
+      "port": 5175,
+      "env": {
+        "VITE_API_URL": "https://rickandmortyapi.invalid/api",
+        "DEV_CACHE_DIR": "node_modules/.vite-api-bad-host"
+      }
+    }
+  ]
+}
