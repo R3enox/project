@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+/* `dark:` follows the `dark` class on <html>, set by the script in index.html and by ThemeToggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Native controls (search clear button, scrollbars) follow the theme too. */
+/* The same background as <main>, so overscroll and the moment before React renders are dark too. */
+html.dark {
+  color-scheme: dark;
+  background-color: var(--color-slate-900);
+}

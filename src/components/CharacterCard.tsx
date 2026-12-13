@@ -38,14 +38,14 @@ export function CharacterCard({ character }: CharacterCardProps) {
   return (
     <article
       data-testid="character-card"
-      className="overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-slate-200"
+      className="overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
     >
       {waiting ? (
-        <div aria-hidden="true" className="aspect-square w-full animate-pulse bg-slate-200" />
+        <div aria-hidden="true" className="aspect-square w-full animate-pulse bg-slate-200 dark:bg-slate-700" />
       ) : failed ? (
         <div
           data-testid="image-placeholder"
-          className="flex aspect-square w-full items-center justify-center bg-slate-200 text-sm text-slate-500"
+          className="flex aspect-square w-full items-center justify-center bg-slate-200 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-300"
         >
           Зображення недоступне
         </div>
@@ -59,12 +59,12 @@ export function CharacterCard({ character }: CharacterCardProps) {
         />
       )}
       <div className="space-y-1 p-4">
-        <h2 className="text-lg font-semibold text-slate-900">{character.name}</h2>
-        <p className="text-sm text-slate-600">
-          <span className="font-medium text-slate-800">Статус:</span> {character.status}
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{character.name}</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-medium text-slate-800 dark:text-slate-100">Статус:</span> {character.status}
         </p>
-        <p className="text-sm text-slate-600">
-          <span className="font-medium text-slate-800">Вид:</span> {character.species}
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-medium text-slate-800 dark:text-slate-100">Вид:</span> {character.species}
         </p>
       </div>
     </article>

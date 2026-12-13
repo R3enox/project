@@ -3,6 +3,7 @@ import { fetchCharacters, RETRY_DELAYS_MS, type Character } from './api/characte
 import { CharacterCard } from './components/CharacterCard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SearchInput } from './components/SearchInput'
+import { ThemeToggle } from './components/ThemeToggle'
 
 const SEARCH_DELAY_MS = 300
 
@@ -110,9 +111,13 @@ function App() {
   const isFirstPage = page === 1
 
   return (
-    <main className="min-h-screen bg-slate-100 px-4 py-8">
+    <main className="min-h-screen bg-slate-100 px-4 py-8 dark:bg-slate-900">
       <div className="mx-auto max-w-6xl">
-        <h1 className="mb-8 text-center text-3xl font-bold text-slate-900">
+        <div className="mb-4 flex justify-end">
+          <ThemeToggle />
+        </div>
+
+        <h1 className="mb-8 text-center text-3xl font-bold text-slate-900 dark:text-slate-100">
           Персонажі «Рік і Морті»
         </h1>
 
@@ -123,7 +128,7 @@ function App() {
         {status === 'error' && isFirstPage && <ErrorMessage onRetry={retry} />}
 
         {status === 'idle' && characters.length === 0 && (
-          <p role="status" className="py-16 text-center text-slate-600">
+          <p role="status" className="py-16 text-center text-slate-600 dark:text-slate-300">
             {query ? 'Нічого не знайдено' : 'Персонажів не знайдено.'}
           </p>
         )}
@@ -172,8 +177,8 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 
 function Loading() {
   return (
-    <div role="status" className="flex flex-col items-center gap-3 py-16 text-slate-600">
-      <div className="size-10 animate-spin rounded-full border-4 border-slate-300 border-t-emerald-500" />
+    <div role="status" className="flex flex-col items-center gap-3 py-16 text-slate-600 dark:text-slate-300">
+      <div className="size-10 animate-spin rounded-full border-4 border-slate-300 border-t-emerald-500 dark:border-slate-600 dark:border-t-emerald-400" />
       <p>Завантаження…</p>
     </div>
   )
@@ -181,12 +186,12 @@ function Loading() {
 
 function ErrorMessage({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-center text-red-700">
+    <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-center text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
       <p role="alert">Не вдалося завантажити персонажів.</p>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+        className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:focus-visible:outline-red-400"
       >
         Спробувати ще
       </button>
