@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { RETRY_DELAYS_MS, type Character } from '../api/characters'
 
 interface CharacterCardProps {
   character: Character
+  onOpen: () => void
 }
 
 // failures: how many loads of this image have failed.
 // waiting: true while the next retry waits for RETRY_DELAYS_MS[failures - 1].
 type ImageFailure = { image: string; failures: number; waiting: boolean }
 
-export function CharacterCard({ character }: CharacterCardProps) {
+// A pointer that moved farther than this between press and click was dragging, not clicking.
+const DRAG_DISTANCE_PX = 5
+
+export function CharacterCard({ character, onOpen }: CharacterCardProps) {
   const [failure, setFailure] = useState<ImageFailure | null>(null)
+  const pressRef = useRef<{ x: number; y: number } | null>(null)
   const current = failure?.image === character.image ? failure : null
   const failures = current?.failures ?? 0
   const waiting = current?.waiting ?? false
@@ -35,10 +40,28 @@ export function CharacterCard({ character }: CharacterCardProps) {
     })
   }
 
+  // A click anywhere on the card opens the details, but not the click that ends a drag which
+  // selected text: the user can still select and copy the text on the card. A text selection
+  // left from before does not block a later click.
+  const handleCardPointerDown = (event: PointerEvent<HTMLElement>) => {
+    pressRef.current = { x: event.clientX, y: event.clientY }
+  }
+  const handleCardClick = (event: MouseEvent<HTMLElement>) => {
+    const press = pressRef.current
+    pressRef.current = null
+    const dragged =
+      press !== null &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_DISTANCE_PX
+    if (dragged && window.getSelection()?.toString()) return
+    onOpen()
+  }
+
   return (
     <article
       data-testid="character-card"
-      className="overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+      onPointerDown={handleCardPointerDown}
+      onClick={handleCardClick}
+      className="cursor-pointer overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-slate-200 transition-shadow hover:shadow-lg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-emerald-500 dark:bg-slate-800 dark:ring-slate-700"
     >
       {waiting ? (
         <div aria-hidden="true" className="aspect-square w-full animate-pulse bg-slate-200 dark:bg-slate-700" />
@@ -59,7 +82,12 @@ export function CharacterCard({ character }: CharacterCardProps) {
         />
       )}
       <div className="space-y-1 p-4">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{character.name}</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          {/* The keyboard way in. Its click bubbles to the card's onClick, which opens the details. */}
+          <button type="button" className="cursor-pointer text-left focus-visible:outline-hidden">
+            {character.name}
+          </button>
+        </h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           <span className="font-medium text-slate-800 dark:text-slate-100">Статус:</span> {character.status}
         </p>

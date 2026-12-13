@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchCharacters, RETRY_DELAYS_MS, type Character } from './api/characters'
 import { CharacterCard } from './components/CharacterCard'
+import { CharacterDetails } from './components/CharacterDetails'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SearchInput } from './components/SearchInput'
 import { ThemeToggle } from './components/ThemeToggle'
@@ -19,6 +20,10 @@ function App() {
   const [attempt, setAttempt] = useState(0)
   const [resets, setResets] = useState(0)
   const [crashedGridKey, setCrashedGridKey] = useState<string | null>(null)
+  // openId is new for every opening: it remounts the window and lets a late "close" event
+  // from an earlier window be ignored.
+  const [selected, setSelected] = useState<{ character: Character; openId: number } | null>(null)
+  const nextOpenId = useRef(0)
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   // A new search or a reset mounts a fresh ErrorBoundary.
@@ -141,7 +146,14 @@ function App() {
           >
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {characters.map((character) => (
-                <CharacterCard key={character.id} character={character} />
+                <CharacterCard
+                  key={character.id}
+                  character={character}
+                  onOpen={() => {
+                    nextOpenId.current += 1
+                    setSelected({ character, openId: nextOpenId.current })
+                  }}
+                />
               ))}
             </div>
           </ErrorBoundary>
@@ -157,6 +169,17 @@ function App() {
 
         <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       </div>
+
+      {selected && (
+        <CharacterDetails
+          key={selected.openId}
+          character={selected.character}
+          onClose={() => {
+            const { openId } = selected
+            setSelected((current) => (current?.openId === openId ? null : current))
+          }}
+        />
+      )}
     </main>
   )
 }

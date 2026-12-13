@@ -4,6 +4,12 @@ export interface Character {
   status: string
   species: string
   image: string
+  // Detail fields: absent when the API does not send them in the expected format.
+  type?: string
+  gender?: string
+  origin?: string
+  location?: string
+  episodeCount?: number
 }
 
 interface CharactersResponse {
@@ -53,7 +59,7 @@ export async function fetchCharacters({
   if (!Array.isArray(data?.results)) {
     throw new Error('Unexpected response format: "results" is not an array')
   }
-  const characters = data.results.filter(isCharacter)
+  const characters = data.results.filter(isCharacter).map(toCharacter)
   const dropped = data.results.length - characters.length
   if (dropped > 0) {
     console.warn(
@@ -74,4 +80,25 @@ function isCharacter(value: unknown): value is Character {
     typeof item.species === 'string' &&
     typeof item.image === 'string'
   )
+}
+
+// Copy the detail fields only when their type is right, so the details never show a wrong value.
+function toCharacter(item: Character): Character {
+  const raw = item as unknown as Record<string, unknown>
+  const { id, name, status, species, image } = item
+  const character: Character = { id, name, status, species, image }
+  if (typeof raw.type === 'string') character.type = raw.type
+  if (typeof raw.gender === 'string') character.gender = raw.gender
+  const origin = placeName(raw.origin)
+  if (origin !== undefined) character.origin = origin
+  const location = placeName(raw.location)
+  if (location !== undefined) character.location = location
+  if (Array.isArray(raw.episode)) character.episodeCount = raw.episode.length
+  return character
+}
+
+function placeName(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const name = (value as Record<string, unknown>).name
+  return typeof name === 'string' ? name : undefined
 }
