@@ -3,6 +3,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 interface ErrorBoundaryProps {
   fallback: ReactNode
   children: ReactNode
+  onError?: () => void
 }
 
 interface ErrorBoundaryState {
@@ -18,6 +19,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Render error:', error, info.componentStack)
+    this.props.onError?.()
   }
 
   render() {

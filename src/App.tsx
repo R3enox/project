@@ -1,35 +1,113 @@
-import { useEffect, useState } from 'react'
-import { fetchCharacters, type Character } from './api/characters'
+import { useEffect, useRef, useState } from 'react'
+import { fetchCharacters, RETRY_DELAYS_MS, type Character } from './api/characters'
 import { CharacterCard } from './components/CharacterCard'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { SearchInput } from './components/SearchInput'
 
-type State =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'success'; characters: Character[] }
+const SEARCH_DELAY_MS = 300
+
+type Status = 'loading' | 'idle' | 'error'
 
 function App() {
-  const [state, setState] = useState<State>({ status: 'loading' })
+  const [input, setInput] = useState('')
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [characters, setCharacters] = useState<Character[]>([])
+  const [hasNextPage, setHasNextPage] = useState(false)
+  const [status, setStatus] = useState<Status>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [resets, setResets] = useState(0)
+  const [crashedGridKey, setCrashedGridKey] = useState<string | null>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
+  // A new search or a reset mounts a fresh ErrorBoundary.
+  const gridKey = `${query}|${resets}`
+  const gridCrashed = crashedGridKey === gridKey
+
+  // Retry the request that failed: the current page.
   const retry = () => {
-    setState({ status: 'loading' })
+    setStatus('loading')
     setAttempt((value) => value + 1)
   }
 
+  // After a render crash, load the list again from page 1, so no page is added twice.
+  const resetList = () => {
+    setPage(1)
+    setCharacters([])
+    setHasNextPage(false)
+    setStatus('loading')
+    setResets((value) => value + 1)
+  }
+
+  // Start a new search SEARCH_DELAY_MS after the last keystroke.
+  useEffect(() => {
+    const nextQuery = input.trim()
+    if (nextQuery === query) return
+
+    const timer = setTimeout(() => {
+      setQuery(nextQuery)
+      setPage(1)
+      setCharacters([])
+      setHasNextPage(false)
+      setStatus('loading')
+    }, SEARCH_DELAY_MS)
+
+    return () => clearTimeout(timer)
+  }, [input, query])
+
   useEffect(() => {
     const controller = new AbortController()
+    const { signal } = controller
 
-    fetchCharacters(controller.signal)
-      .then((characters) => setState({ status: 'success', characters }))
+    const load = async () => {
+      for (const delay of RETRY_DELAYS_MS) {
+        try {
+          return await fetchCharacters({ name: query, page, signal })
+        } catch (error) {
+          // A 429 has no CORS header, so fetch rejects with a TypeError. HTTP status and
+          // format errors are plain Errors from fetchCharacters: retrying them does not help.
+          if (signal.aborted || !(error instanceof TypeError)) throw error
+          console.warn(`Failed to load characters, retrying in ${delay} ms:`, error)
+          await wait(delay, signal)
+        }
+      }
+      return fetchCharacters({ name: query, page, signal })
+    }
+
+    load()
+      .then((result) => {
+        setCharacters((previous) =>
+          page === 1 ? result.characters : [...previous, ...result.characters],
+        )
+        setHasNextPage(result.hasNextPage)
+        setStatus('idle')
+      })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return
+        if (signal.aborted) return
         console.error('Failed to load characters:', error)
-        setState({ status: 'error' })
+        setStatus('error')
       })
 
     return () => controller.abort()
-  }, [attempt])
+  }, [query, page, attempt, resets])
+
+  // Load the next page when the element under the grid scrolls into view.
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || status !== 'idle' || !hasNextPage || gridCrashed) return
+
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer.disconnect()
+      setStatus('loading')
+      setPage((value) => value + 1)
+    })
+    observer.observe(sentinel)
+
+    return () => observer.disconnect()
+  }, [status, hasNextPage, gridCrashed])
+
+  const isFirstPage = page === 1
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8">
@@ -38,32 +116,66 @@ function App() {
           Персонажі «Рік і Морті»
         </h1>
 
-        {state.status === 'loading' && (
-          <div role="status" className="flex flex-col items-center gap-3 py-16 text-slate-600">
-            <div className="size-10 animate-spin rounded-full border-4 border-slate-300 border-t-emerald-500" />
-            <p>Завантаження…</p>
-          </div>
-        )}
+        <SearchInput value={input} onChange={setInput} />
 
-        {state.status === 'error' && <ErrorMessage onRetry={retry} />}
+        {status === 'loading' && isFirstPage && <Loading />}
 
-        {state.status === 'success' && state.characters.length === 0 && (
+        {status === 'error' && isFirstPage && <ErrorMessage onRetry={retry} />}
+
+        {status === 'idle' && characters.length === 0 && (
           <p role="status" className="py-16 text-center text-slate-600">
-            Персонажів не знайдено.
+            {query ? 'Нічого не знайдено' : 'Персонажів не знайдено.'}
           </p>
         )}
 
-        {state.status === 'success' && state.characters.length > 0 && (
-          <ErrorBoundary key={attempt} fallback={<ErrorMessage onRetry={retry} />}>
+        {characters.length > 0 && !(isFirstPage && status !== 'idle') && (
+          <ErrorBoundary
+            key={gridKey}
+            fallback={<ErrorMessage onRetry={resetList} />}
+            onError={() => setCrashedGridKey(gridKey)}
+          >
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {state.characters.map((character) => (
+              {characters.map((character) => (
                 <CharacterCard key={character.id} character={character} />
               ))}
             </div>
           </ErrorBoundary>
         )}
+
+        {status === 'loading' && !isFirstPage && <Loading />}
+
+        {status === 'error' && !isFirstPage && (
+          <div className="mt-8">
+            <ErrorMessage onRetry={retry} />
+          </div>
+        )}
+
+        <div ref={sentinelRef} aria-hidden="true" className="h-px" />
       </div>
     </main>
+  )
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      },
+      { once: true },
+    )
+  })
+}
+
+function Loading() {
+  return (
+    <div role="status" className="flex flex-col items-center gap-3 py-16 text-slate-600">
+      <div className="size-10 animate-spin rounded-full border-4 border-slate-300 border-t-emerald-500" />
+      <p>Завантаження…</p>
+    </div>
   )
 }
 
